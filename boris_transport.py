@@ -1,9 +1,6 @@
-"""BORIS communication and time stepping for the conservative transport solver.
+"""Comunicación con BORIS e integración por bloques para el transporte conservativo.
 
-No BORIS connection is made on import. The caller supplies the voltage function
-and controls the experiment through an argparse Namespace (as in borrador.py).
-The numerical core in transport_solver.py can also be used without this adapter.
-"""
+La conexión se abre de forma explícita. El controlador proporciona la forma de onda y la configuración. El núcleo eléctrico también puede usarse por separado."""
 from pathlib import Path
 import csv
 import hashlib
@@ -18,13 +15,9 @@ TIME_TOLERANCE_STEP_FRACTION = 0.1
 
 
 def check_time_advance(previous_time_s, actual_time_s, step, block_steps, dt_s):
-    """Validate the cumulative clock AND the latest block, without querying BORIS.
-
-    BORIS repeatedly adds dt; the Python schedule uses integer_steps * dt.
-    Their floating-point results need not be identical after millions of steps.
-    A tolerance below one timestep tolerates roundoff but rejects lost/extra
-    steps. The block check also detects a stalled or backwards-moving clock.
-    """
+    """Valida el tiempo acumulado y el último bloque sin consultar BORIS.
+    
+    BORIS suma dt repetidamente y Python multiplica el número entero de pasos por dt. Una tolerancia inferior a un paso permite el redondeo y detecta pasos perdidos o añadidos, así como un reloj detenido o que retrocede."""
     if not np.isfinite(dt_s) or dt_s <= 0 or step < block_steps or block_steps < 0:
         raise ValueError('Invalid timestep or step counts for time verification')
     expected_time_s = step * dt_s
@@ -52,7 +45,7 @@ def check_time_advance(previous_time_s, actual_time_s, step, block_steps, dt_s):
 
 
 def connect():
-    """Open the NetSocks connection only when explicitly requested."""
+    """Abre la conexión NetSocks únicamente al invocar esta función."""
     from NetSocks import NSClient
     ns = NSClient()
     ns.script_verbose = False
@@ -64,11 +57,9 @@ def values(ns, name, mesh=''):
     return list(value) if isinstance(value, (list, tuple)) else [value]
 
 class BorisCurrentAdapter:
-    """Import the solver's reference current, scaled to the actual voltage.
-
-    This is the BORIS/file-I/O layer. The pure electrical solver knows nothing
-    about NetSocks. One adapter is reused throughout each experiment.
-    """
+    """Importa la corriente de referencia tras escalarla al voltaje aplicado.
+    
+    El adaptador gestiona BORIS y los archivos de intercambio. Se reutiliza durante cada ensayo."""
 
     def __init__(self, ns, solver, output_dir, tag):
         self.ns = ns
@@ -77,7 +68,7 @@ class BorisCurrentAdapter:
         self.tag = tag
 
     def inject(self, voltage):
-        """Set V, import J into all three meshes, then disable native transport."""
+        """Fija V, importa J en las tres mallas y desactiva el transporte nativo."""
         ns = self.ns
         solver = self.solver
         scale = voltage / getattr(solver, "reference_voltage", REFERENCE_VOLTAGE)
@@ -97,11 +88,9 @@ class BorisCurrentAdapter:
         return values(ns, "I")
 
 def run_coupled_experiment(ns, args, *, project_dir, output_dir, voltage_function, solver=None, transport_model="scalar", driver_path=None, block_boundaries_s=None, rest_intervals_s=None, on_sample=None, extra_metadata=None):
-    """Run the configured experiment with stationary charge solves between magnetic blocks.
-
-    voltage_function(time_s) is supplied by the caller. Existing column names,
-    reference-voltage resistance, midpoint drive, current checks and state backup
-    behavior are retained. Current stays exactly zero in the Figure 3(a) rests."""
+    """Resuelve el transporte estacionario entre bloques de integración magnética.
+    
+    El controlador suministra voltage_function(time_s). La resistencia se calcula al voltaje de referencia, la excitación se evalúa en el punto medio del bloque y la corriente aplicada durante el reposo es cero."""
     if transport_model not in ("scalar", "tensor"):
         raise ValueError("Unknown transport model")
     is_tensor = transport_model == "tensor"
@@ -175,11 +164,11 @@ def run_coupled_experiment(ns, args, *, project_dir, output_dir, voltage_functio
                         amr_normalization="100*(rho_parallel/rho_perp - 1)")
     metadata['source'] = str(args.source or ROOT / 'equilibrium_400mT.bsm')
     metadata['script_sha256'] = hashlib.sha256(Path(driver_path or ROOT / 'borrador.py').read_bytes()).hexdigest()
-    metadata['module_sha256'] = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in ('transport_solver.py', 'boris_transport.py', 'figure3a_analysis.py')}
+    metadata['module_sha256'] = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in ('transport_solver.py', 'boris_transport.py', 'analizar_pulsos_aislados.py')}
     if is_tensor:
         metadata["module_sha256"]["tensor_transport_solver.py"] = hashlib.sha256((ROOT / "tensor_transport_solver.py").read_bytes()).hexdigest()
     if extra_metadata and extra_metadata.get("experiment")=="figure3b":
-        metadata["module_sha256"]["figure3b_experiment.py"] = hashlib.sha256((ROOT/"figure3b_experiment.py").read_bytes()).hexdigest()
+        metadata["module_sha256"]["protocolo_tren_pulsos.py"] = hashlib.sha256((ROOT/"protocolo_tren_pulsos.py").read_bytes()).hexdigest()
     (OUT / (args.tag + '_coupled_config.json')).write_text(json.dumps(metadata, indent=2, default=str), encoding='utf-8')
     logpath = OUT / (args.tag + '_coupled.csv')
     tablepath = OUT / (args.tag + '_pulse_conservative.txt')

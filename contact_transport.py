@@ -1,9 +1,6 @@
-"""Geometry and BORIS current import for circular Au nanocontacts.
+"""Geometría e importación de corriente en BORIS para nanocontactos circulares de oro.
 
-The existing MicMag2 CurrentPath numerical stencil is imported unchanged.
-No connection is made on import. Cell-centre rasterization approximates a disk;
-at radius 1 nm and xy spacing 0.5 nm its cross-section is 12 cells = 3 nm^2.
-"""
+Usa el esquema numérico CurrentPath. El disco se aproxima seleccionando centros de celda. Para radio de 1 nm y paso de 0.5 nm en el plano, se obtiene una sección de 12 celdas (3 nm²)."""
 from pathlib import Path
 import numpy as np
 from micromagnum_transport_solver import (
@@ -14,11 +11,9 @@ from transport_solver import write_ovf
 
 
 def contact_geometry(radius_nm=1., xy_step_nm=.5, shape='circle'):
-    """Nominal centres remain (50,125) and (450,125) nm; height remains 1 nm.
-
-    'square' builds a side-2r square for the backward-compatibility benchmark.
-    Both transport z layers remain 0.5 nm thick. The FM magnetic mesh is 1 nm.
-    """
+    """Sitúa los centros en (50, 125) y (450, 125) nm y conserva 1 nm de altura.
+    
+    La opción square construye un cuadrado de lado 2r para comparar geometrías. Hay dos capas de transporte de 0.5 nm. La malla magnética usa celdas de 1 nm."""
     if xy_step_nm not in (.5, 1.) or radius_nm != 1. or shape not in ('circle', 'square'):
         raise ValueError('Supported: radius 1 nm, xy step 0.5 or 1 nm, circle or square')
     factor = int(round(1/xy_step_nm))
@@ -48,7 +43,7 @@ def contact_geometry(radius_nm=1., xy_step_nm=.5, shape='circle'):
 
 
 class CircularContactTransport(CurrentPathSolver):
-    """Existing AMR tensor and numerical method, with a configurable footprint."""
+    """Aplica el tensor AMR y el solucionador a una huella de contacto configurable."""
 
     def __init__(self, amr=200., sigma_perp=5e6, *, radius_nm=1., xy_step_nm=.5,
                  contact_shape='circle', au_conductivity=2e7,
@@ -97,7 +92,7 @@ class CircularContactTransport(CurrentPathSolver):
 
 
 def current_arrays(solver):
-    """Pad the bounding Au arrays with zeros outside the circular conductor."""
+    """Rellena con ceros las celdas fuera de cada disco de oro."""
     arrays = [('FM', solver.cell_j[:solver.nfm].reshape(*solver.shape, 3), (0, 0, 0))]
     for item in solver.contact_layout:
         dense = np.zeros((int(np.prod(item['shape'])), 3))
@@ -107,7 +102,7 @@ def current_arrays(solver):
 
 
 class ContactCurrentAdapter:
-    """The existing reference-voltage convention, imported into matching meshes."""
+    """Importa las corrientes a las mallas de BORIS según la convención de voltaje de referencia."""
 
     def __init__(self, ns, solver, output_dir, tag):
         self.ns, self.solver = ns, solver
@@ -126,7 +121,7 @@ class ContactCurrentAdapter:
 
 
 def resize_boris_contacts(ns, geometry):
-    """Match FM electrical cells, Au disk masks and top electrodes to the solver."""
+    """Ajusta la malla eléctrica, las máscaras de oro y los electrodos superiores a la geometría del solucionador."""
     from NetSocks import Shape
     ns.setpotential(0.); ns.disabletransportsolver(1)
     ns.clearelectrodes()

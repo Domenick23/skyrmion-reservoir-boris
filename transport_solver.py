@@ -1,24 +1,6 @@
-"""Conservative scalar-AMR electrical solver, independent of BORIS.
+"""Solucionador conservativo de AMR escalar en CPU, con NumPy/SciPy.
 
-Importing this module does not connect to BORIS, start a simulation, or create
-files. NumPy and SciPy perform the numerical work on the CPU. This is scalar
-AMR, not the paper's conductivity tensor.
-
-The validated geometry is currently fixed: a 500 x 250 x 1 nm film, electrical
-cells of 1 x 1 x 0.5 nm, and two 2 x 2 x 1 nm Au contacts. Both electrical z
-layers are included. Changing the geometry requires changing the network too.
-
-Example:
-    solver = CoupledTransport(amr=200, tolerance=1e-6)
-    result = solver.solve(M)  # M.shape == (1, 250, 500, 3), in A/m
-    resistance = result["R_ohm"]
-    J = solver.cell_j[:solver.nfm].reshape(*solver.shape, 3)
-
-J and potential are reference fields at a 0.110 V potential difference.
-For a frozen M, scale J by applied_voltage / 0.110. A solve does not advance
-magnetic time. Keep the same solver object between updates to reuse guesses
-and its sparse preconditioner. An explicit cache_path can supply a warm start.
-"""
+Usa una película de 500 × 250 × 1 nm, celdas de transporte de 1 × 1 × 0.5 nm y dos contactos de oro de 2 × 2 × 1 nm. El potencial y J corresponden a 0.110 V y, con M fija, J escala linealmente con el voltaje aplicado. Reutiliza el mismo CoupledTransport entre instantes para conservar las estimaciones y el precondicionador. cache_path permite recuperar una estimación guardada. La resolución no avanza el tiempo magnético."""
 from pathlib import Path
 import re
 import time
@@ -27,7 +9,7 @@ import numpy as np
 REFERENCE_VOLTAGE = 0.110
 
 def read_ovf(path):
-    """Read a binary OVF into an array ordered (z, y, x, component), plus its header."""
+    """Lee un OVF binario y devuelve los datos en orden (z, y, x, componente) y su cabecera."""
     data = Path(path).read_bytes()
     match = re.search(b'# Begin: Data Binary ([48])\\s*\\r?\\n', data, re.I)
     if not match:
@@ -42,7 +24,7 @@ def read_ovf(path):
     return (array, meta)
 
 def write_ovf(path, array, steps, origin=(0, 0, 0), quantity='J', units='A/m2'):
-    """Write a scalar/vector array as OVF 2.0 Binary 8; steps and origin are in metres."""
+    """Escribe un OVF 2.0 Binary 8 escalar o vectorial. Los pasos y el origen se expresan en metros."""
     (nz, ny, nx, components) = array.shape
     (dx, dy, dz) = steps
     lines = ['# OOMMF OVF 2.0', '# Segment count: 1', '# Begin: Segment', '# Begin: Header', '# Title: Conservative transport validation', '# meshtype: rectangular', '# meshunit: m']
@@ -57,12 +39,9 @@ def write_ovf(path, array, steps, origin=(0, 0, 0), quantity='J', units='A/m2'):
         stream.write(b'\n# End: Data Binary 8\n# End: Segment\n')
 
 class CoupledTransport:
-    """Solve stationary scalar-AMR transport on the validated film/contact network.
-
-    amr is a percentage (200 means rho_parallel/rho_perpendicular = 3).
-    tolerance bounds max(abs(sigma_target-sigma)/sigma_base).
-    cache_path is optional; no cache is read when cold_start is True.
-    This class does not communicate with BORIS or write any files."""
+    """Resuelve el transporte AMR escalar con la geometría validada.
+    
+    amr es porcentual: 200 corresponde a rho_parallel/rho_perp=3. tolerance limita max(abs(sigma_target−sigma)/sigma_base). cache_path es opcional y cold_start permite ignorarlo."""
 
     def __init__(self, amr, tolerance=1e-06, cold_start=False, *, cache_path=None):
         from scipy.sparse.linalg import splu, LinearOperator
@@ -128,7 +107,7 @@ class CoupledTransport:
         self.solves_since_factor = 0
 
     def matrix(self, sigma):
-        """Assemble the sparse current-balance equations and shared-face conductances."""
+        """Ensambla las ecuaciones dispersas de continuidad y las conductancias de las caras compartidas."""
         from scipy.sparse import csr_matrix
         # Two half-cell resistances in series give harmonic face conductivity.
         g = 2 * sigma[self.u] * sigma[self.v] / (sigma[self.u] + sigma[self.v]) * self.area / self.length
@@ -141,11 +120,9 @@ class CoupledTransport:
         return (operator, rhs, g, gb)
 
     def solve(self, magnetization, max_iterations=80):
-        """Converge conductivity and potential for frozen M; return resistance and diagnostics.
-
-        Stores reference-voltage cell_j, face currents, sigma and potential.
-        Two iterations are nested: CG for potential and Anderson-mixed AMR
-        updates for conductivity. Neither iteration advances physical time."""
+        """Converge la conductividad y el potencial con M fija y devuelve la resistencia y los diagnósticos.
+        
+        Guarda J, corrientes de cara, sigma y potencial al voltaje de referencia. Usa gradiente conjugado para el potencial y mezcla de Anderson para actualizar la conductividad."""
         from scipy.sparse.linalg import cg
         start = time.perf_counter()
         magnetization = np.asarray(magnetization)

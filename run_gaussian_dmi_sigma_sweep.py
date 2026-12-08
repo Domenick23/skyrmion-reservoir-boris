@@ -1,7 +1,6 @@
-"""Paired zero-drive / 5 GHz pulse tests of Gaussian DMI pinning at fixed mean D.
+"""Compara el anclaje a distintos valores de desviación estándar de DMI, con media fija.
 
-No BORIS access on import, plan or plot. Run with BORIS open and idle.
-"""
+Cada caso tiene un control sin excitación y una prueba a 5 GHz. Para simular, abre BORIS y déjalo en reposo."""
 from pathlib import Path
 import os
 for _key in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):
@@ -11,7 +10,7 @@ import numpy as np
 HERE=Path(__file__).resolve().parent
 PROJECT=HERE
 sys.path.append(str(PROJECT))
-import run_micromagnum_figure3d_circular_contacts as pulse_job
+import simular_pulsos_contactos_circulares as pulse_job
 from contact_transport import CircularContactTransport,contact_geometry,resize_boris_contacts
 from dmi_pinning_analysis import (D0,fixed_pattern,scaling_map,texture_features,
     compare_features,compare_fields,rank_cases)
@@ -28,8 +27,8 @@ ZERO_CORE_TOLERANCE_NM=.5
 Q_CHANGE_TOLERANCE=.5
 PREPARATION_Q_RETENTION=(.9,1.1)
 SNAPSHOTS_NS=(0.,.2,1.2,1.4,2.4)
-DEPENDENCIES=('run_micromagnum_figure3d_circular_contacts.py','contact_transport.py',
-    'run_micromagnum_figure3d.py','micromagnum_transport_solver.py','boris_transport.py',
+DEPENDENCIES=('simular_pulsos_contactos_circulares.py','contact_transport.py',
+    'simular_pulsos_aislados.py','micromagnum_transport_solver.py','boris_transport.py',
     'transport_solver.py','gaussian_dmi.py')
 atomic_json=pulse_job.atomic_json
 sha=pulse_job.sha
@@ -81,7 +80,7 @@ def zero_current(ns,batch,geometry):
 
 
 class Recorder:
-    """Read saved M only; no extra BORIS commands and no magnetic time changes."""
+    """Lee la magnetización guardada sin enviar comandos a BORIS ni alterar el tiempo magnético."""
     def __init__(self,folder):
         self.folder=Path(folder);self.folder.mkdir(exist_ok=True);self.snapshots={}
         self.stream=(self.folder/'texture_features.jsonl').open('w',encoding='utf-8')
@@ -97,7 +96,7 @@ class Recorder:
 
 
 class ObservedClient:
-    """Observe the pulse driver's existing M exports, retaining its RK4 schedule."""
+    """Observa las exportaciones de M del controlador con su planificación RK4 original."""
     def __init__(self,ns,recorder):self.ns=ns;self.recorder=recorder;self.step=0;self.block=0;self.dt=50e-15
     def __getattr__(self,name):return getattr(self.ns,name)
     def setdt(self,value):self.dt=value;return self.ns.setdt(value)
@@ -115,7 +114,7 @@ class ObservedClient:
 
 
 def zero_evolve(ns,folder,targets_ns):
-    """At J=0 no transport update is needed. RK4 stays at 50 fs throughout."""
+    """Integra con J=0 y paso RK4 de 50 fs, sin resolver de nuevo el transporte."""
     folder.mkdir();dt=50e-15
     ns.setode('LLG-STT','RK4');ns.setdt(dt);ns.setstage(meshname='FM',stagetype='Hxyz')
     ns.editstagevalue(0,[0,0,.4/(4*np.pi*1e-7)]);ns.editdatasave(0,'none');ns.reset()

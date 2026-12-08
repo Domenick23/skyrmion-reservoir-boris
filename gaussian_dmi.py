@@ -1,7 +1,4 @@
-"""Frozen Voronoi extraction and paired uniform-to-Gaussian DMI conversion.
-
-Pure file/array operations: importing this module never connects to BORIS.
-"""
+"""Lee una teselación de Voronoi guardada y transforma los valores de DMI a una distribución gaussiana."""
 from pathlib import Path
 import hashlib,re
 import numpy as np
@@ -9,7 +6,7 @@ from scipy.special import ndtri
 
 
 def extract_saved_grains(source):
-    """Read the exact native 3.80 Voronoi scaling field; do not regenerate geometry."""
+    """Lee el campo de escalamiento de Voronoi guardado por BORIS 3.80 sin regenerar la geometría."""
     data=Path(source).read_bytes()
     if not data.startswith(b'Boris simulation file version 380\n'):
         raise ValueError('Expected a BORIS 3.80 frozen equilibrium')
@@ -34,12 +31,9 @@ def extract_saved_grains(source):
 
 
 def gaussian_from_uniform(scaling,relative_sigma=.4,low=.6,high=1.4):
-    """Probability integral transform, one value per original grain.
-
-    U=(s-low)/(high-low), Z=Phi^-1(U), s_new=1+relative_sigma*Z.
-    This preserves grain geometry and the rank ordering of stronger/weaker DMI.
-    Gaussian tails and possible sign reversals are retained; no DMI clipping.
-    """
+    """Aplica la transformación integral de probabilidad a una muestra por grano.
+    
+    U=(s-low)/(high-low), Z=Phi^-1(U), s_new=1+relative_sigma*Z. Se conservan la geometría, el orden relativo y las colas gaussianas, incluidos posibles cambios de signo."""
     if not np.isfinite(relative_sigma) or relative_sigma<=0:raise ValueError('Positive finite Gaussian standard deviation required')
     values,labels=np.unique(np.asarray(scaling,float),return_inverse=True)
     if not np.isfinite(values).all() or values.min()<low-1e-12 or values.max()>high+1e-12:
@@ -60,7 +54,7 @@ def gaussian_from_uniform(scaling,relative_sigma=.4,low=.6,high=1.4):
 
 
 def core_motion(initial,final):
-    """Approximate negative-mz core tracking, not a topological-charge calculation."""
+    """Estima el movimiento de los núcleos a partir de regiones con m_z negativo."""
     from scipy.ndimage import label,center_of_mass
     from scipy.optimize import linear_sum_assignment
     def positions(m):

@@ -1,8 +1,6 @@
-"""Verify 1 vs 5 GHz using the exact prepared Gaussian-DMI sigma=0.9 texture.
+"""Compara 1 GHz con 5 GHz usando la misma textura con DMI gaussiana de desviación estándar 0.9 mJ/m².
 
-1 GHz: sine 0..1 ns, rest 1..2 ns, bipolar square 2..3 ns, rest 3..4 ns.
-No connections on import, plan or plot. An idle BORIS session is restored.
-"""
+A 1 GHz se aplica un seno de 0 a 1 ns y un cuadrado bipolar de 2 a 3 ns, con 1 ns de reposo después de cada pulso. Los modos plan y plot se ejecutan sin BORIS."""
 from pathlib import Path
 import os
 for _key in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):os.environ[_key]='1'
@@ -11,7 +9,7 @@ import numpy as np
 HERE=Path(__file__).resolve().parent
 PROJECT=HERE
 sys.path.append(str(PROJECT))
-import run_micromagnum_figure3d_circular_contacts as pulse_job
+import simular_pulsos_contactos_circulares as pulse_job
 import run_gaussian_dmi_sigma_sweep as sweep
 from contact_transport import CircularContactTransport
 from dmi_pinning_analysis import texture_features,compare_features
@@ -26,8 +24,8 @@ atomic_json=pulse_job.atomic_json
 sha=pulse_job.sha
 protocol=pulse_job.protocol
 DEPENDENCIES=('run_gaussian_dmi_sigma_sweep.py','dmi_pinning_analysis.py',
-    'run_micromagnum_figure3d_circular_contacts.py','contact_transport.py',
-    'run_micromagnum_figure3d.py','micromagnum_transport_solver.py',
+    'simular_pulsos_contactos_circulares.py','contact_transport.py',
+    'simular_pulsos_aislados.py','micromagnum_transport_solver.py',
     'boris_transport.py','transport_solver.py','gaussian_dmi.py')
 
 

@@ -1,16 +1,13 @@
-"""Continuous S/Q pulse protocols coupled to circular-contact MicMag2 transport.
+"""Trenes continuos de pulsos sinusoidales y cuadrados con transporte MicMag2 y contactos circulares.
 
-The existing AMR tensor, flux stencil and linear solver are imported unchanged.
-The integer scheduling and clock checks are shared with the older train driver.
-No BORIS connection is made on import.
-"""
+Reutiliza el tensor AMR, el esquema de flujo y el solucionador lineal. Comparte la planificación en pasos enteros y las comprobaciones de tiempo con el otro controlador de trenes."""
 from pathlib import Path
 import csv,time,shutil
 import numpy as np
 from contact_transport import CircularContactTransport,ContactCurrentAdapter
 from boris_transport import values,check_time_advance
-from micromagnum_figure3b_experiment import phase_plan,next_block,atomic_json,replace_file
-from run_micromagnum_figure3d_circular_contacts import magnetic_digest
+from experimento_tren_micromagnum import phase_plan,next_block,atomic_json,replace_file
+from simular_pulsos_contactos_circulares import magnetic_digest
 from transport_solver import read_ovf
 
 
@@ -26,7 +23,7 @@ def scheduled_samples(protocol,config):
 
 def run_phase(ns,folder,source,protocol,config,*,expected_initial_digest,
               after_load=None,on_sample=None):
-    """One uninterrupted magnetic trajectory; load the equilibrium only once."""
+    """Ejecuta una trayectoria magnética continua y carga el equilibrio una sola vez."""
     folder=Path(folder);folder.mkdir();schedule=phase_plan(protocol,config);dt=schedule['dt']
     solver=CircularContactTransport(amr=config['amr'],sigma_perp=5e6,
         cross_normalization=config['cross_normalization'],linear_tolerance=config['linear_tol'],
