@@ -1,4 +1,4 @@
-"""Offline Figure 5 readouts of the completed 400 ns, 86 mV MicMag2 run."""
+"""Configuración de la lectura temporal del tren de 400 ns a 86 mV."""
 from pathlib import Path
 
 RUN_DIR = Path(__file__).resolve().parent / 'data/temporal_86mv'

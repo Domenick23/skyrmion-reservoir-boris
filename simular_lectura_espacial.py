@@ -1,8 +1,6 @@
-"""Rerun the saved 400 ns pulse train and reproduce the Figure 6 spatial readout.
+"""Repite el tren de 400 ns para adquirir muestreos regionales de magnetización.
 
-Default run: acquire in BORIS, restore the prior session, then train/plot offline.
-`plan` never connects to BORIS. `analyze --run-dir ...` only trains/plots.
-"""
+Por defecto adquiere datos en BORIS, restaura la sesión y ejecuta el ajuste. El modo plan prepara el protocolo y analyze procesa una ejecución guardada."""
 from pathlib import Path
 import os
 for _key in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):
@@ -29,7 +27,7 @@ TRAINING_SEED=42
 SVM_C=1.0
 
 if __name__=='__main__':
-    from figure6_experiment import main
+    from experimento_lectura_espacial import main
     main(dict(base_run=BASE_RUN,output_root=OUTPUT_ROOT,analysis_python=ANALYSIS_PYTHON,
         offsets_ns=OFFSETS_NS,grid_columns=GRID_COLUMNS,grid_rows=GRID_ROWS,
         region_side_nm=REGION_SIDE_NM,region_gap_nm=REGION_GAP_NM,

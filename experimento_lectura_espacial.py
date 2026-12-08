@@ -1,4 +1,4 @@
-"""Figure 6 acquisition using the tested Figure 3b runner, without editing it."""
+"""Adquiere la lectura espacial usando el protocolo del tren de pulsos."""
 from pathlib import Path
 import argparse
 import ast
@@ -12,18 +12,18 @@ import time
 import traceback
 from datetime import datetime,timezone
 import numpy as np
-from micromagnum_figure3b_experiment import (run_phase,phase_plan,next_block,atomic_json,
+from experimento_tren_micromagnum import (run_phase,phase_plan,next_block,atomic_json,
                                           digest,stamp,PulseProtocol,connect,values)
 from transport_solver import read_ovf
-from figure6_spatial import regions,homogeneous_order,target_samples,SpatialRecorder,regional_mz
+from lectura_regional_mz import regions,homogeneous_order,target_samples,SpatialRecorder,regional_mz
 
-CODE_FILES=('run_figure6_micromagnum.py','figure6_experiment.py','figure6_spatial.py','figure6_analysis.py')
-REUSED_FILES=('micromagnum_figure3b_experiment.py','micromagnum_transport_solver.py',
-              'boris_transport.py','transport_solver.py','figure3b_experiment.py')
+CODE_FILES=('simular_lectura_espacial.py','experimento_lectura_espacial.py','lectura_regional_mz.py','analizar_lectura_espacial.py')
+REUSED_FILES=('experimento_tren_micromagnum.py','micromagnum_transport_solver.py',
+              'boris_transport.py','transport_solver.py','protocolo_tren_pulsos.py')
 
 
 def same_acquisition_code(current,original):
-    """Allow plot-only edits while keeping the original simulation code pinned."""
+    """Admite cambios exclusivos de graficación al verificar la versión del código de adquisición."""
     def without_plot(path):
         tree=ast.parse(Path(path).read_text(encoding='utf-8'))
         tree.body=[node for node in tree.body if not isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef))
@@ -42,7 +42,7 @@ def prepare(settings,project):
     for name in REUSED_FILES:
         if digest(Path(project)/name)!=manifest['code_sha256'][name]:
             archived=base/'source_snapshot'/name
-            plot_only=(name=='micromagnum_figure3b_experiment.py' and archived.is_file() and
+            plot_only=(name=='experimento_tren_micromagnum.py' and archived.is_file() and
                        digest(archived)==manifest['code_sha256'][name] and
                        same_acquisition_code(Path(project)/name,archived))
             if not plot_only:raise ValueError('Original simulation dependency changed: '+name)
@@ -118,7 +118,7 @@ def acquire(ns,folder,manifest):
         atomic_json(folder/'acquisition_complete.json',dict(completed=True,spatial_rows=recorder.count,
             spatial_csv_sha256=digest(folder/'spatial_mz.csv'),elapsed_seconds=time.perf_counter()-start))
     except BaseException:
-        from micromagnum_figure3b_experiment import StopRequested
+        from experimento_tren_micromagnum import StopRequested
         error=sys.exc_info()[1]
         update(True,state='stopped' if isinstance(error,StopRequested) else 'failed',error=traceback.format_exc())
         raise
@@ -170,7 +170,7 @@ def main(defaults,driver,project):
     args=parser.parse_args();driver=Path(driver).resolve()
     if args.mode=='analyze':
         if args.run_dir is None:parser.error('analyze needs --run-dir <saved Figure 6 run>')
-        analyze(args.run_dir.resolve(),analysis_python(args.analysis_python),driver.parent/'figure6_analysis.py');return
+        analyze(args.run_dir.resolve(),analysis_python(args.analysis_python),driver.parent/'analizar_lectura_espacial.py');return
     if args.run_dir is not None:parser.error('--run-dir applies only to analyze')
     settings=dict(defaults,base_run=args.base_run)
     manifest=prepare(settings,project)
@@ -198,5 +198,5 @@ def main(defaults,driver,project):
         writer=csv.DictWriter(stream,fieldnames=list(manifest['spatial']['regions'][0]));writer.writeheader();writer.writerows(manifest['spatial']['regions'])
     print('Run folder: '+str(folder),flush=True)
     acquire(ns,folder,manifest)
-    if not args.skip_analysis:analyze(folder,python,driver.parent/'figure6_analysis.py')
+    if not args.skip_analysis:analyze(folder,python,driver.parent/'analizar_lectura_espacial.py')
     print('Completed: '+str(folder),flush=True)

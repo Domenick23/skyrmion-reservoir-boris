@@ -1,9 +1,6 @@
-"""Offline plots and validation for conservative BORIS transport experiments.
+"""Gráficas y comprobaciones de transporte conservativo a partir de datos guardados.
 
-These functions read saved outputs; they never connect to or modify BORIS.
-Existing Figure 3(a) curves, CSV columns, normalization, and comparison metrics
-are retained. Pass output_dir explicitly to avoid relying on the working folder.
-"""
+Las funciones leen las salidas sin conectarse a BORIS. Indica output_dir para fijar explícitamente la carpeta de salida."""
 from pathlib import Path
 import csv
 import json
@@ -129,9 +126,7 @@ def coupled_plot(args, *, output_dir):
     print(json.dumps(validation, indent=2), flush=True)
 
 def figure3a_plot(args, *, output_dir):
-    """Plot unscaled R/R0-1, including a virtual linear-response resistance at V=0.
-    R is computed on frozen M, so the zero-voltage probe never drives the texture.
-    """
+    """Grafica R/R0−1 y conserva la escala original. Con V=0, la resistencia se calcula sobre una magnetización fija, sin aplicar corriente a la dinámica magnética."""
     OUT = Path(output_dir)
     import matplotlib
     matplotlib.use('Agg')
@@ -277,9 +272,7 @@ def figure3a_plot(args, *, output_dir):
     print(json.dumps(results, indent=2), flush=True)
 
 def figure3a_reference(args, *, output_dir):
-    """Approximate digitization of the supplied published PDF's rendered page 4.
-    This never supplies or fits simulation data; raw pixel calibration is saved.
-    """
+    """Digitaliza de forma aproximada la curva de la página 4 del PDF de referencia. Guarda la calibración en píxeles para documentar la comparación."""
     OUT = Path(output_dir)
     import matplotlib
     matplotlib.use('Agg')

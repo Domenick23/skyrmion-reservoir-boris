@@ -1,8 +1,6 @@
-"""Pure map/statistical and magnetic-texture analysis for a paired DMI sweep.
+"""Analiza mapas de DMI y texturas magnéticas para ensayos con y sin excitación.
 
-Lengths in this module's texture metrics are nm: magnetic xy cells are 1 nm.
-Core centroids are an operational displacement metric, not an energy barrier.
-"""
+Las métricas de desplazamiento se expresan en nm. Los centroides de los núcleos permiten medir su movimiento durante el pulso."""
 from pathlib import Path
 import numpy as np
 from scipy.special import ndtri
@@ -59,11 +57,9 @@ def unit_layer(m):
 
 
 def solid_angle_density(unit):
-    """Berg-Luescher solid angles on two triangles per open-boundary plaquette.
-
-    The plaquette charge is shared equally by its four vertices. Q need not
-    be an integer because the film has open boundaries and DMI edge tilts.
-    """
+    """Calcula ángulos sólidos de Berg–Lüscher en los dos triángulos de cada celda elemental.
+    
+    La contribución se reparte entre sus cuatro vértices. Con bordes abiertos e inclinación de la magnetización en el borde, la carga Q puede ser no entera."""
     def angle(a, b, c):
         triple = np.einsum('...i,...i->...', a, np.cross(b, c))
         denominator = 1+np.einsum('...i,...i->...', a, b)+np.einsum('...i,...i->...', b, c)+np.einsum('...i,...i->...', c, a)
@@ -112,12 +108,9 @@ def compare_fields(a, b):
 
 
 def rank_cases(reports):
-    """Best tested operational pinning, prioritizing worst core displacement.
-
-    Qualify only approximately retained fabrics and stable zero-drive controls.
-    The primary score is the worst of the two driven-vs-control maximum shifts.
-    These are finite-pulse displacements, not measured depinning thresholds.
-    """
+    """Ordena los casos por su peor desplazamiento máximo frente al control.
+    
+    Solo se consideran texturas aproximadamente conservadas y controles estables. La métrica corresponde a pulsos finitos."""
     eligible = [r for r in reports if r.get('eligible_for_ranking')]
     return sorted(eligible, key=lambda r:(r['score_max_excess_shift_nm'],
                   r['score_rms_excess_shift_nm'],r['score_max_total_shift_nm']))

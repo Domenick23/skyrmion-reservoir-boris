@@ -1,8 +1,6 @@
-"""Run the 400 ns Figure 3(b) experiment using MicMag2 CurrentPath transport.
+"""Simula el tren aleatorio de 400 ns con transporte CurrentPath.
 
-Run normally with BORIS open and idle. Use `plan` to inspect the experiment
-without connecting to BORIS. Results are saved in a new timestamped folder.
-"""
+Para simular, abre BORIS y déjalo en reposo. El modo plan muestra el protocolo sin conectarse. Cada ensayo se guarda en una carpeta nueva."""
 from pathlib import Path
 import os
 
@@ -26,7 +24,7 @@ CHECKPOINT_INTERVAL_PS = 1000.0
 CROSS_NORMALIZATION = "upstream"  # Same literal public stencil as Figure 3(a).
 GENERATE_LINEAR_REFERENCES = True
 
-from micromagnum_figure3b_experiment import main
+from experimento_tren_micromagnum import main
 
 if __name__ == "__main__":
     main({

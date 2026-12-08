@@ -1,8 +1,6 @@
-"""Figure 3(d): Gaussian DMI, circular Au contacts of radius 1 nm, 5 GHz.
+"""Simula pulsos a 5 GHz con DMI gaussiana y contactos de oro de radio 1 nm.
 
-Reuse the preceding Gaussian experiment's prepared magnetic state exactly.
-Refine only the transport grid to 0.5 nm, then run sine/rest/square/rest.
-"""
+Reutiliza la textura magnética preparada y refina la malla eléctrica a 0.5 nm antes de aplicar seno, reposo, cuadrado y reposo."""
 from pathlib import Path
 import os
 for _key in ('OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'OMP_NUM_THREADS'):
@@ -13,7 +11,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE
 sys.path.append(str(PROJECT))
-import run_micromagnum_figure3d as protocol
+import simular_pulsos_aislados as protocol
 from boris_transport import connect, values, check_time_advance
 from transport_solver import read_ovf
 from contact_transport import CircularContactTransport, ContactCurrentAdapter, contact_geometry, resize_boris_contacts
@@ -27,7 +25,7 @@ TRANSPORT_XY_STEP_NM = .5
 VOLTAGE_MV = 86.0
 FREQUENCY_GHZ = 5.0
 RINGDOWN_NS = 1.0
-DEPENDENCIES = ('run_micromagnum_figure3d.py', 'boris_transport.py',
+DEPENDENCIES = ('simular_pulsos_aislados.py', 'boris_transport.py',
                 'micromagnum_transport_solver.py', 'transport_solver.py', 'gaussian_dmi.py')
 
 
@@ -136,7 +134,7 @@ def prepare(ns, folder, manifest, solver):
 
 
 def run_pulses(ns, folder, config, solver):
-    """Same RK4, midpoint drive, refresh schedule and checks as the prior driver."""
+    """Aplica RK4 con excitación en el punto medio de cada bloque, el intervalo de actualización y los controles del protocolo original."""
     folder.mkdir()
     dt, edges, refresh, rest_refresh = protocol.schedule(config); end = edges[-1]
     ns.setode('LLG-STT', 'RK4'); ns.setdt(dt); ns.setstage(meshname='FM', stagetype='Hxyz')

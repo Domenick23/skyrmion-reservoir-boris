@@ -1,18 +1,8 @@
-"""Cell-centred tensor AMR following MicMag2/MicroMagnum CurrentPath.
+"""AMR tensorial centrada en las celdas según el método CurrentPath de MicMag2/MicroMagnum.
 
-Reference: MicMag2 commit 495a9a9a930dd7bb0fb33b611b9ba8e2e1141098,
-CurrentCalculator.cpp (conductivity, harmonic normal interpolation and weighted
-transverse interpolation), LinearSolver.cpp (row scaling and adaptive GMRES).
+Referencia: MicMag2, revisión 495a9a9a930dd7bb0fb33b611b9ba8e2e1141098. CurrentCalculator.cpp describe la conductividad y las interpolaciones normal armónica y transversal ponderada. LinearSolver.cpp describe el escalamiento de filas y GMRES adaptativo.
 
-This is a NumPy/SciPy implementation, not an import of the upstream C++ binary.
-The default reference-LU preconditioner accelerates the SAME stencil; upstream
-currently disables its SSOR application. Use preconditioning='none' to omit it.
-Contact potentials are prescribed at CELL CENTRES, as in upstream CurrentPath.
-Returned J uses conventional-current sign; the inspected C++ get_j uses the
-opposite sign. Literal upstream mixed terms have the discrepancy documented in
-MICROMAGNUM_TRANSPORT.md. upstream_cell_j retains the raw sign/convention.
-Importing this library does not connect to BORIS or start simulations.
-"""
+La implementación usa NumPy/SciPy. El precondicionador LU de referencia conserva la discretización y puede omitirse con preconditioning="none". Los potenciales de contacto se fijan en el centro de las celdas. J usa el signo de la corriente convencional y upstream_cell_j conserva el signo de get_j de MicMag2. Consulta la nota sobre los términos mixtos en el README."""
 from __future__ import annotations
 from time import perf_counter
 import numpy as np
@@ -25,7 +15,7 @@ REFERENCE_VOLTAGE = 0.110
 
 
 def amr_parameter_for_ratio(ratio, dimension=2):
-    """Convert rho_parallel/rho_perp to the upstream supplied AMR fraction."""
+    """Convierte rho_parallel/rho_perp a la fracción AMR definida por MicMag2."""
     ratio = np.asarray(ratio, dtype=float)
     if dimension not in (2, 3) or not np.isfinite(ratio).all() or np.any(ratio <= 0):
         raise ValueError('Positive finite resistivity ratio and dimension 2 or 3 required')
@@ -33,11 +23,7 @@ def amr_parameter_for_ratio(ratio, dimension=2):
 
 
 def currentpath_conductivity(magnetization, sigma0, amr, dimension=2):
-    """The exact tensor/parameter conversion in CurrentCalculator.cpp.
-
-    sigma0 is the three-dimensional mean principal conductivity, in S/m.
-    amr is a FRACTION in the upstream dimension-dependent convention, not percent.
-    """
+    """Calcula el tensor según CurrentCalculator.cpp. sigma0 es la conductividad principal media tridimensional en S/m y amr es una fracción dependiente de la dimensión."""
     m = np.asarray(magnetization, dtype=float)
     if m.ndim != 2 or m.shape[1] != 3 or not np.isfinite(m).all():
         raise ValueError('Magnetization must be a finite (n,3) array')
@@ -61,14 +47,9 @@ def currentpath_conductivity(magnetization, sigma0, amr, dimension=2):
 
 
 class CurrentPathSolver:
-    """Shared-flux implementation of the upstream cell-centred Cartesian stencil.
-
-    cells: integer lower-corner grid coordinates, (n,3), arbitrary order.
-    contacts: {cell_index: voltage}; exactly two distinct electrode voltages.
-    contact_normals: optional {cell_index: (axis, side)} for an external contact
-    face. It completes the boundary-cell J reconstruction for BORIS injection;
-    it adds NO half-cell resistance and does NOT alter the transport solution.
-    """
+    """Implementa flujos compartidos en el esquema cartesiano centrado en las celdas.
+    
+    cells contiene coordenadas enteras (n, 3) de las esquinas inferiores. contacts asigna a las celdas dos potenciales distintos. contact_normals indica opcionalmente el eje y el lado para reconstruir J en caras externas, sin añadir resistencia de media celda."""
     def __init__(self, cells, steps, contacts, sigma0, amr=0., dimension=2, *,
                  contact_normals=None, linear_tolerance=1e-12,
                  conservation_tolerance=1e-7, preconditioning='reference_lu',
@@ -157,7 +138,7 @@ class CurrentPathSolver:
         self._history = []
 
     def assemble_flux_operator(self, tensor):
-        """I(u->v) = P @ phi, including the upstream transverse interpolation."""
+        """Construye el operador I(u→v) = P @ phi con la interpolación transversal de MicMag2."""
         t = np.asarray(tensor)
         su = t[self.u, self.axis, self.axis]
         sv = t[self.v, self.axis, self.axis]
@@ -282,13 +263,9 @@ class CurrentPathSolver:
 
 
 class MicromagnumAMRTransport(CurrentPathSolver):
-    """Existing 500x250x1 nm FM + Au layout; compatible with BorisCurrentAdapter.
-
-    amr is the project's PERCENT convention. At 200%, default dimension=2
-    gives upstream amr=1, sigma0=3.8888889e6 S/m, sigma_perp=5e6 S/m.
-    Two electrical z layers are solved explicitly; a single magnetic layer is
-    copied to both. The top Au cells, not the outer faces, are equipotentials.
-    """
+    """Configura la película FM de 500 × 250 × 1 nm y los contactos de oro para BORIS.
+    
+    amr se expresa en porcentaje. Con 200 % y dimension=2, se usa amr=1 en MicMag2, sigma0=3.8888889e6 S/m y sigma_perp=5e6 S/m. Se resuelven ambas capas eléctricas z y se copia a cada una la capa magnética. Los potenciales se fijan en las celdas superiores de oro."""
     def __init__(self, amr=200., sigma_perp=5e6, *, au_conductivity=2e7,
                  reference_voltage=REFERENCE_VOLTAGE, amr_dimension=2, **kwargs):
         if not np.isfinite(amr) or amr <= -100:

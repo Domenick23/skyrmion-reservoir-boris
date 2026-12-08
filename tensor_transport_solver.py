@@ -1,21 +1,8 @@
-"""Conservative full-tensor AMR on uniform Cartesian cells (NumPy/SciPy, CPU).
+"""Solucionador conservativo de AMR tensorial en una malla cartesiana uniforme (NumPy/SciPy, CPU).
 
-The stationary equation is div(Sigma grad(phi)) = 0, with
-Sigma = sigma_perp I + (sigma_parallel - sigma_perp) m m.T.
-This includes all off-diagonal entries. It is NOT an angle-dependent scalar.
+Resuelve div(Sigma grad(phi)) = 0, con Sigma = sigma_perp I + (sigma_parallel − sigma_perp) m m.T. Usa volúmenes finitos híbridos o miméticos de orden bajo. Elimina localmente los potenciales de celda y las caras aisladas. Las caras internas comparten potencial y corriente normal. Con tensores positivos definidos y al menos una cara Dirichlet por componente conexa, el sistema es simétrico positivo definido. Véase Droniou et al., MMMAS 20 (2010), 265–295, https://arxiv.org/abs/0812.2097.
 
-Discretization: lowest-order hybrid/mimetic finite volume on rectangular cells.
-Cell potentials and zero-flux boundary faces are eliminated locally. Shared
-internal face potentials enforce continuity of normal current. The resulting
-system is symmetric positive definite for positive-definite conductivity tensors
-and at least one Dirichlet face per connected component. See Droniou et al.,
-MMMAS 20 (2010), 265--295, https://arxiv.org/abs/0812.2097.
-
-Importing this module never connects to BORIS, starts simulations, or writes
-files. TensorAMRTransport supplies the existing film/contact layout and the
-attributes consumed by BorisCurrentAdapter. CartesianMesh and
-ConservativeTensorSolver also support other uniform Cartesian cell assemblies.
-"""
+TensorAMRTransport configura la geometría de BORIS. CartesianMesh y ConservativeTensorSolver admiten otras mallas cartesianas uniformes."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -32,11 +19,7 @@ __all__ = ["REFERENCE_VOLTAGE", "amr_conductivity", "CartesianMesh", "Conservati
 
 
 def amr_conductivity(magnetization, sigma_perp, sigma_parallel):
-    """Return (...,3,3) symmetric conductivity tensors, in S/m.
-
-    M may be unit magnetization or magnetization in A/m. It is normalized here.
-    Both principal conductivities must be positive and finite.
-    """
+    """Devuelve tensores simétricos (..., 3, 3) en S/m. Normaliza M y exige conductividades principales positivas y finitas."""
     m = np.asarray(magnetization, dtype=float)
     if m.ndim < 1 or m.shape[-1] != 3 or not np.isfinite(m).all():
         raise ValueError("Magnetization must be finite with a final dimension of 3")
@@ -53,15 +36,9 @@ def amr_conductivity(magnetization, sigma_perp, sigma_parallel):
 
 @dataclass
 class CartesianMesh:
-    """Uniform Cartesian cells and prescribed boundary face potentials.
-
-    cells: integer (n,3) lower-corner coordinates in x,y,z grid units.
-    steps: physical (dx,dy,dz), in metres.
-    dirichlet: { (axis, ix, iy, iz): potential_in_volts }.
-    A face key specifies its normal axis and lower grid-plane coordinates.
-    Faces absent from dirichlet and touching only one cell are insulating.
-    Cell order is retained in all returned fields.
-    """
+    """Malla cartesiana uniforme con potenciales prescritos en caras.
+    
+    cells contiene coordenadas enteras (n, 3) de las esquinas inferiores. steps indica (dx, dy, dz) en metros. dirichlet asigna voltajes a claves (axis, ix, iy, iz). Las caras externas sin potencial prescrito son aislantes. Se conserva el orden de las celdas."""
     cells: np.ndarray
     steps: tuple
     dirichlet: Mapping
@@ -135,11 +112,7 @@ class CartesianMesh:
 
     @classmethod
     def box(cls, shape, steps, boundary_potential):
-        """Build a (nz,ny,nx) box.
-
-        boundary_potential(axis, side, center_xyz) returns a voltage or None
-        for an insulating face. side is -1 or +1. Coordinates are in metres.
-        """
+        """Crea una caja (nz, ny, nx). boundary_potential(axis, side, center_xyz) devuelve un voltaje o None para una cara aislante. side es −1 o +1 y las coordenadas están en metros."""
         if len(shape) != 3 or any(int(value) != value or value <= 0 for value in shape):
             raise ValueError("shape must contain positive integers (nz,ny,nx)")
         z, y, x = np.indices(tuple(map(int, shape)))
@@ -163,14 +136,9 @@ class CartesianMesh:
 
 
 class ConservativeTensorSolver:
-    """Stationary full-tensor solver on a CartesianMesh.
-
-    Conductivity is supplied per cell as (n,3,3), in S/m. Optional cell_sources
-    are generated currents in A (not A/m3); zero is the physical AMR case.
-    CG uses an additive auxiliary-cell/Jacobi preconditioner. A scalar cell
-    Laplacian is LU-factorized once, rather than factorizing the larger face
-    system on every magnetization update. All arrays use float64.
-    """
+    """Solucionador estacionario de AMR tensorial para CartesianMesh.
+    
+    La conductividad se pasa como un arreglo (n, 3, 3) en S/m. cell_sources indica corrientes generadas en A y es cero para AMR. El gradiente conjugado se precondiciona con un Laplaciano auxiliar factorizado una vez y una contribución de Jacobi. Los arreglos usan float64."""
     def __init__(self, mesh, *, linear_tolerance=1e-12, conservation_tolerance=1e-7, max_iterations=1000, reference_conductivity=None):
         if not 0 < linear_tolerance < 1 or not 0 < conservation_tolerance < 1 or max_iterations < 1:
             raise ValueError("Invalid solver tolerances or iteration limit")
@@ -216,7 +184,7 @@ class ConservativeTensorSolver:
         return LinearOperator((mesh.nfree, mesh.nfree), matvec=apply, dtype=float)
 
     def solve(self, conductivity, *, cell_sources=None):
-        """Solve and store cell/face potentials, shared face currents, and cell J."""
+        """Calcula y guarda potenciales de celda y de cara, corrientes compartidas y J por celda."""
         start = perf_counter()
         mesh = self.mesh
         sigma = np.asarray(conductivity, dtype=float)
@@ -347,7 +315,7 @@ class ConservativeTensorSolver:
 
 
 def skyrmion_fabric_mesh(reference_voltage=REFERENCE_VOLTAGE):
-    """Existing 500x250x1 nm FM and both 2x2x1 nm Au contacts, two z cells."""
+    """Crea la película FM de 500 × 250 × 1 nm y los dos contactos de oro de 2 × 2 × 1 nm, con dos capas en z."""
     if not np.isfinite(reference_voltage) or reference_voltage <= 0:
         raise ValueError("reference_voltage must be positive and finite")
     shape = (2, 250, 500)
@@ -365,20 +333,9 @@ def skyrmion_fabric_mesh(reference_voltage=REFERENCE_VOLTAGE):
 
 
 class TensorAMRTransport:
-    """Importable full-tensor AMR for the existing BORIS film/contact geometry.
-
-    amr is 100*(rho_parallel/rho_perp - 1), matching the old percentage convention.
-    Default sigma_perp=5e6 S/m allows a controlled comparison to the scalar model.
-    Alternatively, specify sigma_mean=(sigma_parallel+2*sigma_perp)/3, as in the
-    paper's definition. Supply at most one normalization. The paper's numerical
-    sigma_mean is not established by this code. Au remains isotropic at 2e7 S/m.
-
-    solve(M) accepts M.shape=(1,250,500,3) or (2,250,500,3). A one-layer magnetic
-    snapshot is copied to both electrical layers, never averaged before solving.
-    cell_j contains FM, Au, Au_1 in the order expected by BorisCurrentAdapter.
-    All fields refer to reference_voltage, not necessarily the actual drive.
-    There is no scalar .sigma attribute: use .sigma_tensor (n,3,3).
-    """
+    """AMR tensorial para la geometría de película y contactos de BORIS.
+    
+    amr = 100*(rho_parallel/rho_perp − 1). Se puede fijar sigma_perp (5e6 S/m por defecto) o sigma_mean=(sigma_parallel+2*sigma_perp)/3. El oro es isótropo con 2e7 S/m. solve(M) admite arreglos de una o dos capas de 250 × 500 vectores. Si hay una sola capa magnética, la copia en las dos capas eléctricas. Los campos corresponden a reference_voltage. sigma_tensor contiene los tensores de conductividad."""
     def __init__(self, amr=200.0, *, sigma_perp=None, sigma_mean=None, au_conductivity=2e7, reference_voltage=REFERENCE_VOLTAGE, linear_tolerance=1e-12, conservation_tolerance=1e-7, max_iterations=1000):
         if not np.isfinite(amr) or amr <= -100:
             raise ValueError("AMR percentage must exceed -100")
@@ -405,18 +362,13 @@ class TensorAMRTransport:
 
     @classmethod
     def from_paper(cls, *, a=1.0, sigma_mean, **kwargs):
-        """Use a=2*(rho_parallel-rho_perp)/(rho_parallel+rho_perp), -2<a<2.
-
-        a=1 implies rho_parallel/rho_perp=3, or amr=200%. This implements the
-        printed positive-a convention; the paper's contradictory prose about
-        the ordering of rho_parallel/rho_perp is not silently resolved.
-        """
+        """Usa a=2*(rho_parallel−rho_perp)/(rho_parallel+rho_perp), con −2<a<2. Para a=1, rho_parallel/rho_perp=3 y amr=200 %. La fórmula sigue la convención impresa de a positivo."""
         if not np.isfinite(a) or not -2 < a < 2:
             raise ValueError("The paper's a must lie strictly between -2 and 2")
         return cls(amr=200 * a / (2 - a), sigma_mean=sigma_mean, **kwargs)
 
     def solve(self, magnetization):
-        """Compute one linear tensor solve for frozen M; return R and diagnostics."""
+        """Resuelve el transporte tensorial con M fija y devuelve la resistencia y los diagnósticos."""
         start = perf_counter()
         m = np.asarray(magnetization, dtype=float)
         if m.shape == (1, 250, 500, 3):

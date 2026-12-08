@@ -1,9 +1,6 @@
-"""Shared 400 ns random pulse-train experiment and Figure 3(b) excerpt.
+"""Protocolo compartido del tren aleatorio de 400 ns.
 
-The two public drivers differ only in AMR_SOLVER. No BORIS connection or file
-write is made on import. The train is run first; long isolated sine/square
-responses are measured afterward for the linear-reconstruction curve.
-"""
+Define la secuencia, las etiquetas y la superposición de las respuestas aisladas. Importar el módulo no abre BORIS ni genera archivos."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -24,11 +21,11 @@ PUBLISHED_EXAMPLE_SEQUENCE = "SSQQSSQQSQQSSQSQSQ"
 
 
 class StopRequested(Exception):
-    """Raised at a completed coupling sample after a checkpoint is saved."""
+    """Indica una parada solicitada tras guardar la muestra y el estado de recuperación."""
 
 
 def random_sequence(duration_ns, frequency_ghz, seed):
-    """Independent equiprobable S/Q pulses; PCG64 seed is saved with the run."""
+    """Genera pulsos S/Q independientes y equiprobables con PCG64."""
     if not np.isfinite([duration_ns, frequency_ghz]).all() or min(duration_ns, frequency_ghz) <= 0:
         raise ValueError("Random train duration and frequency must be finite and positive")
     count = duration_ns * frequency_ghz
@@ -39,7 +36,7 @@ def random_sequence(duration_ns, frequency_ghz, seed):
 
 
 def write_pattern_dataset(run_dir, manifest, train):
-    """Export time-trace samples and present/latent/past labels for later RC."""
+    """Exporta las muestras y las etiquetas de los pulsos presente, latente y pasado."""
     protocol = PulseProtocol(**manifest["protocol"])
     r0 = train["R_ohm"][0]
     with (Path(run_dir)/"pattern_recognition_samples.csv").open("w", newline="", encoding="utf-8") as stream:
@@ -57,7 +54,7 @@ def write_pattern_dataset(run_dir, manifest, train):
 
 
 def plot_overview(run_dir, manifest, train):
-    """Full recorded trace; the yellow reference is reserved for the excerpt."""
+    """Grafica toda la señal guardada. La superposición se muestra en el recorte."""
     import matplotlib.pyplot as plt
     protocol = PulseProtocol(**manifest["protocol"])
     fig, ax = plt.subplots(figsize=(15,5), constrained_layout=True)
@@ -83,7 +80,7 @@ def atomic_json(path, value):
 
 @dataclass(frozen=True)
 class PulseProtocol:
-    """S=sine, Q=bipolar square; times are in periods, voltages in V."""
+    """S representa un seno y Q un cuadrado bipolar. Los tiempos se expresan en períodos y el voltaje en V."""
     sequence: str
     frequency_ghz: float
     amplitude: float
@@ -144,7 +141,7 @@ def table(path):
 
 
 def plot_figure3b(run_dir, *, partial=False):
-    """Plot raw train response and, if available, measured isolated superposition."""
+    """Grafica la señal simulada y, si existen pulsos aislados medidos, su superposición."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -248,7 +245,7 @@ def _restore_live(ns, folder, metadata):
 
 
 def main(model, defaults, driver_path):
-    """CLI entry point shared by the two otherwise identical driver files."""
+    """Ejecuta el controlador elegido de AMR para el tren de pulsos."""
     if model not in ("scalar", "tensor"):
         raise ValueError("Unknown AMR solver")
     parser = argparse.ArgumentParser(description="Figure 3(b): identical pulse train, selected conservative AMR solver")
@@ -329,7 +326,7 @@ def main(model, defaults, driver_path):
         for index, kind in enumerate(protocol.sequence):
             writer.writerow([index,kind,(protocol.initial_delay_periods+index)*protocol.period_s*1e9,(protocol.initial_delay_periods+index+1)*protocol.period_s*1e9,int(kind=="Q"),int(protocol.sequence[index-1]=="Q") if index>=1 else "",int(protocol.sequence[index-2]=="Q") if index>=2 else ""])
     from boris_transport import connect, run_coupled_experiment, load_coupled_result
-    from figure3a_analysis import coupled_plot
+    from analizar_pulsos_aislados import coupled_plot
     from transport_solver import CoupledTransport
     from tensor_transport_solver import TensorAMRTransport
     ns = connect()

@@ -1,8 +1,6 @@
-"""Figure 3(e): first 20 random pulses, 5 GHz, latest Gaussian DMI sigma=0.9.
+"""Simula 20 pulsos aleatorios a 5 GHz en una textura con DMI gaussiana de desviación estándar 0.9 mJ/m².
 
-Train and two isolated reference responses start independently from the same M.
-No BORIS access on import, plan or plot. No old scripts/results are overwritten.
-"""
+El tren y las dos referencias aisladas parten independientemente de la misma textura. Los modos plan y plot no se conectan a BORIS."""
 from pathlib import Path
 import os
 for _key in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):os.environ[_key]='1'
@@ -13,7 +11,7 @@ PROJECT=HERE
 sys.path.append(str(PROJECT))
 import run_gaussian_0p9_1GHz as frozen
 import run_gaussian_dmi_sigma_sweep as sweep
-from figure3b_experiment import PulseProtocol,random_sequence
+from protocolo_tren_pulsos import PulseProtocol,random_sequence
 from circular_pulse_train import run_phase,scheduled_samples
 from dmi_pinning_analysis import texture_features,compare_features
 from boris_transport import connect,values
@@ -26,7 +24,7 @@ BASELINE=frozen.BASELINE
 ZERO_CONTROL=PROJECT/'Gaussian_0p9_1GHz_results/Gaussian0p9_1GHz_20261201_223204_363034200Z/zero_control'
 OUTPUT_ROOT=PROJECT/'Figure3e_gaussian_20pulses_results'
 atomic_json=frozen.atomic_json;sha=frozen.sha;read_ovf=frozen.read_ovf;table=frozen.protocol.read_table;stamp=frozen.protocol.stamp
-DEPENDENCIES=('run_gaussian_0p9_1GHz.py',*frozen.DEPENDENCIES,'figure3b_experiment.py','micromagnum_figure3b_experiment.py')
+DEPENDENCIES=('run_gaussian_0p9_1GHz.py',*frozen.DEPENDENCIES,'protocolo_tren_pulsos.py','experimento_tren_micromagnum.py')
 
 
 def settings():
@@ -73,7 +71,7 @@ class Recorder:
 
 
 def linear_reconstruction(train,references,protocol):
-    """All measured traces share one grid; add shifted kernels by sample index."""
+    """Suma las respuestas aisladas desplazadas por índices en la misma malla temporal."""
     t=train['time_s'];dt=float(np.median(np.diff(t)))
     if not np.allclose(np.diff(t),dt,rtol=1e-10,atol=1e-22):raise RuntimeError('Train sampling is not uniform')
     period_samples=int(round(protocol.period_s/dt))
@@ -124,10 +122,10 @@ def plot_results(folder):
     ax.set(xlabel='Tiempo (ns)',ylabel=r'Resistencia $R/R_0-1$',xlim=(0,protocol.duration_s*1e9),ylim=(-limit,limit))
     other.set(ylabel='Voltaje (mV)',ylim=(-1.2*protocol.amplitude*1000,1.2*protocol.amplitude*1000));other.tick_params(axis='y',labelcolor='#1456b8');other.yaxis.label.set_color('#1456b8')
     ax.axhline(0,color='gray',lw=.5);ax.grid(alpha=.15);ax.legend(handles=handles,loc='upper right',fontsize=9)
-    ax.set_title(f'Figura 3(e): primeros {len(protocol.sequence)} pulsos aleatorios · {protocol.frequency_ghz:g} GHz · {protocol.amplitude*1000:g} mV\n'+r'$D_0=-3$ mJ/m$^2$ · $\sigma_D=0.9$ mJ/m$^2$ · AMR 200 % · Au circular de radio 1 nm')
-    name='figure3e_es' if linear is not None else 'figure3e_partial_es'
+    ax.set_title(f'Primeros {len(protocol.sequence)} pulsos aleatorios · {protocol.frequency_ghz:g} GHz · {protocol.amplitude*1000:g} mV\n'+r'$D_0=-3$ mJ/m$^2$ · $\sigma_D=0.9$ mJ/m$^2$ · AMR 200 % · Au circular de radio 1 nm')
+    name='tren_gaussiano' if linear is not None else 'tren_gaussiano_parcial'
     for ext in ('png','svg'):fig.savefig(folder/(name+'.'+ext),dpi=200)
-    plt.close(fig);atomic_json(folder/'figure3e_metrics.json',metrics);return metrics
+    plt.close(fig);atomic_json(folder/'metricas_tren_gaussiano.json',metrics);return metrics
 
 
 def analyze_texture(folder,manifest):

@@ -1,8 +1,6 @@
-"""Figure 3(b) workflow for the existing importable MicMag2 transport library.
+"""Simula un tren aleatorio y las referencias aisladas con transporte MicMag2.
 
-No BORIS connection or output creation occurs on import, plan, plot, or status.
-The magnetic solver is BORIS LLG-STT/RK4; electrical solves use Python/SciPy.
-"""
+BORIS integra LLG-STT con RK4 y Python/SciPy resuelve el transporte. Los modos plan, plot y status se ejecutan sin BORIS."""
 from __future__ import annotations
 
 import argparse
@@ -22,14 +20,14 @@ from boris_transport import (connect, values, BorisCurrentAdapter,
                              check_time_advance, TIME_TOLERANCE_STEP_FRACTION)
 from micromagnum_transport_solver import MicromagnumAMRTransport, UPSTREAM_COMMIT
 from transport_solver import read_ovf, write_ovf
-from figure3b_experiment import PulseProtocol, random_sequence, write_pattern_dataset
+from protocolo_tren_pulsos import PulseProtocol, random_sequence, write_pattern_dataset
 
-DEPENDENCIES = ("micromagnum_figure3b_experiment.py", "micromagnum_transport_solver.py",
-                "boris_transport.py", "transport_solver.py", "figure3b_experiment.py")
+DEPENDENCIES = ("experimento_tren_micromagnum.py", "micromagnum_transport_solver.py",
+                "boris_transport.py", "transport_solver.py", "protocolo_tren_pulsos.py")
 
 
 class StopRequested(Exception):
-    """A STOP_REQUESTED file requested a clean stop at a saved sample."""
+    """La presencia de STOP_REQUESTED solicita detenerse después de guardar una muestra."""
 
 
 def stamp():
@@ -44,7 +42,7 @@ def atomic_json(path, data):
 
 
 def replace_file(source, destination):
-    """Tolerate short Windows reader/antivirus locks, without losing the old file."""
+    """Reemplaza el archivo y reintenta si Windows lo bloquea temporalmente."""
     for delay in (0., .02, .05, .1, .2, .5):
         if delay:
             time.sleep(delay)
@@ -65,7 +63,7 @@ def magnetic_digest(m):
 
 
 def phase_plan(protocol, config):
-    """Map all pulse edges to integer magnetic steps; never accumulate Python time."""
+    """Convierte los bordes de cada pulso en pasos magnéticos enteros."""
     dt = config["dt_fs"] * 1e-15
     protocol.validate_steps(dt)
 
@@ -139,7 +137,7 @@ def read_table(path):
 
 
 def plot_results(folder):
-    """Postprocess saved CSV files only; never contact BORIS."""
+    """Procesa las tablas CSV guardadas sin contactar BORIS."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -215,7 +213,7 @@ def plot_results(folder):
 
 
 def run_phase(ns, folder, source, protocol, config, *, expected_initial_digest=None, on_sample=None):
-    """A continuous magnetic trajectory, with frozen-M transport between blocks."""
+    """Integra una trayectoria magnética continua y resuelve el transporte con M fija entre bloques."""
     folder.mkdir()
     plan = phase_plan(protocol, config)
     dt = plan["dt"]
@@ -349,7 +347,7 @@ def run_phase(ns, folder, source, protocol, config, *, expected_initial_digest=N
 
 
 def execute(ns, folder, manifest):
-    """Back up one idle session, run all phases, and restore the original session."""
+    """Guarda la sesión de BORIS, ejecuta las fases y restaura la sesión original."""
     if ns.isrunning():
         raise RuntimeError("BORIS is already running; nothing was interrupted")
     source = folder/"input_equilibrium.bsm"

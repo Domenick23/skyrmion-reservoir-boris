@@ -1,4 +1,4 @@
-"""Offline Figure 6 linear spatial readouts. No BORIS/NetSocks imports."""
+"""Ajusta y evalúa los modelos lineales con la magnetización regional guardada. Se ejecuta sin BORIS."""
 from pathlib import Path
 import argparse
 import csv
@@ -20,7 +20,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 from matplotlib.colors import Normalize
-from figure6_spatial import load_spatial,homogeneous_order
+from lectura_regional_mz import load_spatial,homogeneous_order
 
 TASKS=('present','latent','past')
 SPANISH=('Presente','Latente','Pasado')
@@ -95,7 +95,7 @@ def plot_results(run,output,manifest,summary,read_ovf):
     norm=Normalize(min(offsets),max(offsets));cmap=plt.get_cmap('rainbow')
     fig,ax=plt.subplots(figsize=(10,5),constrained_layout=True)
     im=grid_plot(ax,m,header,grid);fig.colorbar(im,ax=ax,label=r'$m_z$')
-    save_figure(fig,output,'fig6a_grid_es')
+    save_figure(fig,output,'regiones_lectura')
     for task in TASKS:
         fig,ax=plt.subplots(figsize=(8,5),constrained_layout=True)
         curve_plot(ax,summary,task,offsets,cmap,norm)
@@ -106,9 +106,9 @@ def plot_results(run,output,manifest,summary,read_ovf):
     for ax,task in zip((axes[0,1],axes[1,0],axes[1,1]),TASKS):curve_plot(ax,summary,task,offsets,cmap,norm)
     fig.colorbar(plt.cm.ScalarMappable(norm=norm,cmap=cmap),ax=list(axes.ravel()),location='bottom',
                  label='Desfase desde el inicio del pulso (ns)',ticks=offsets,shrink=.7,aspect=45)
-    fig.suptitle('Figura 6: lectura espacial con transporte MicMag2 · 400 ns · 86 mV\n'
+    fig.suptitle('Lectura espacial con transporte MicMag2 · 400 ns · 86 mV\n'
                  'Primeros 4 pulsos excluidos · 8 ejemplos de entrenamiento · 318 de evaluación',fontsize=13)
-    save_figure(fig,output,'figure6_spatial_readout_es')
+    save_figure(fig,output,'lectura_espacial')
 
 
 def analyze(run,read_ovf):

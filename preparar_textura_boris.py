@@ -1,3 +1,9 @@
+"""Prepara y relaja la red inicial de skyrmiones en BORIS.
+
+Guarda el estado de equilibrio y ejecuta un barrido de pulsos con el transporte nativo.
+Los ensayos acoplados del informe usan los controladores de transporte tensorial.
+"""
+
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.spatial import cKDTree

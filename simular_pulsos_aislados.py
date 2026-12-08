@@ -1,11 +1,6 @@
-"""Figure 3(d) protocol with ringdowns fixed in ns, independently of frequency.
+"""Simula pulsos aislados con reposos de duración fija en ns.
 
-Defaults: 86 mV, 5 GHz. Sine 0..0.2 ns, rest 0.2..1.2 ns, bipolar square
-1.2..1.4 ns, rest 1.4..2.4 ns. Each pulse contains one complete period.
-Run `plan` without connecting to BORIS; `plot --batch ...` regenerates figures.
-Multiple VOLTAGES_MV are supported; each starts from the same frozen equilibrium.
-The original Figure 3(a) and voltage-sweep scripts are not modified.
-"""
+Por defecto, 86 mV a 5 GHz. Se aplica un seno de 0 a 0.2 ns y un cuadrado bipolar de 1.2 a 1.4 ns, seguidos por 1 ns de reposo cada uno. VOLTAGES_MV admite varias amplitudes, cada una desde el mismo equilibrio. El modo plan muestra el protocolo y plot --batch regenera las gráficas."""
 from pathlib import Path
 import os
 for _key in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS'):
@@ -45,7 +40,7 @@ def atomic_json(path,data):
 
 
 def protocol_times(config):
-    """Pulse length follows frequency; ringdown length is an independent input."""
+    """Deriva la duración del pulso de la frecuencia y toma el reposo como parámetro independiente."""
     f=float(config['frequency_ghz']);rest=float(config['ringdown_ns'])
     if not np.isfinite([f,rest]).all() or min(f,rest)<=0:
         raise ValueError('Frequency and ringdown duration must be positive and finite')
@@ -179,7 +174,7 @@ def plot_batch(batch):
 
 
 def run_case(ns,folder,source,config,amplitude,source_sha,initial_digest=None):
-    """One independent physical trajectory; amplitude is explicitly passed in volts."""
+    """Integra una trayectoria independiente con la amplitud indicada en voltios."""
     folder.mkdir()
     meta=dict(config=config,amplitude_mV=amplitude,amplitude_V=amplitude/1000,
         frequency_ghz=config['frequency_ghz'],amr_percent=config['amr_percent'],

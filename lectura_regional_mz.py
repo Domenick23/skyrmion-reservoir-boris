@@ -1,11 +1,11 @@
-"""Spatial readout geometry and timing. No BORIS connection or machine learning."""
+"""Define la geometría y los instantes de muestreo de la lectura espacial."""
 from pathlib import Path
 import csv
 import numpy as np
 
 
 def regions(nx=6, ny=5, side_nm=20., gap_nm=20., film_nm=(500.,250.)):
-    """Centred squares, six columns along x and five rows along y."""
+    """Define una cuadrícula centrada de seis columnas en x y cinco filas en y."""
     size=np.array([nx,ny])*side_nm+(np.array([nx,ny])-1)*gap_nm
     origin=(np.array(film_nm)-size)/2
     if min(nx,ny)<1 or side_nm<=0 or gap_nm<0 or np.any(origin<0):
@@ -20,7 +20,7 @@ def regions(nx=6, ny=5, side_nm=20., gap_nm=20., film_nm=(500.,250.)):
 
 
 def regional_mz(m,header,grid):
-    """Average the local unit-vector z component over each region and all z layers."""
+    """Promedia la componente z de la magnetización unitaria en cada región y en todas las capas z."""
     m=np.asarray(m)
     if m.ndim!=4 or m.shape[-1]!=3 or not np.isfinite(m).all():
         raise ValueError('Expected a finite OVF vector field (z,y,x,3)')
@@ -42,7 +42,7 @@ def regional_mz(m,header,grid):
 
 
 def homogeneous_order(grid):
-    """Nested farthest-point subsets; deterministic and independent of labels/accuracy."""
+    """Ordena las regiones agregando la más alejada del conjunto seleccionado, según la geometría."""
     xy=np.array([[(r['x0_nm']+r['x1_nm'])/2,(r['y0_nm']+r['y1_nm'])/2] for r in grid])
     chosen=[int(np.argmin(np.sum((xy-xy.mean(axis=0))**2,axis=1)))]
     while len(chosen)<len(grid):
@@ -70,7 +70,7 @@ def target_samples(protocol,offsets_ns,dt_s):
 
 
 class SpatialRecorder:
-    """Flush one row of 30 values per pulse/offset; no complete texture history."""
+    """Guarda 30 valores regionales por pulso y desfase. Los mapas completos son opcionales."""
     def __init__(self,folder,protocol,dt_s,offsets_ns,grid,read_ovf,save_maps=False):
         self.folder=Path(folder);self.protocol=protocol;self.dt=dt_s
         self.offsets=list(offsets_ns);self.grid=grid;self.read=read_ovf
@@ -110,7 +110,7 @@ class SpatialRecorder:
 
 
 def load_spatial(folder,manifest):
-    """Strictly align saved spatial samples, timestamps, labels and region IDs."""
+    """Verifica la correspondencia entre muestras, tiempos, etiquetas e identificadores de región."""
     sequence=manifest['protocol']['sequence'];offsets=manifest['spatial']['offsets_ns']
     count=len(manifest['spatial']['regions']);period=1/manifest['protocol']['frequency_ghz']
     x=np.full((len(sequence),len(offsets),count),np.nan)
